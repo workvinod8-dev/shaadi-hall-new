@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Availability — Admin</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <style>
+    .hall-avail-card { background: var(--admin-card); border-radius: 14px; border: 1px solid var(--admin-border); overflow: hidden; transition: box-shadow 0.2s; }
+    .hall-avail-card:hover { box-shadow: 0 6px 24px rgba(194,24,91,0.12); }
+    .hall-avail-header { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--admin-border); }
+    .hall-avail-img { width: 64px; height: 48px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+    .hall-avail-info { flex: 1; min-width: 0; }
+    .hall-avail-name { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--admin-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hall-avail-loc  { font-size: 0.78rem; color: var(--admin-muted); }
+    .hall-avail-body { padding: 16px 20px; }
+    .halls-avail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px; }
+    .cal-month-nav { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .cal-month-btn { padding: 5px 14px; border-radius: 20px; border: 1.5px solid var(--admin-border); background: var(--admin-bg); font-size: 0.8rem; cursor: pointer; transition: all 0.2s; color: var(--admin-text); }
+    .cal-month-btn.active, .cal-month-btn:hover { background: var(--crimson); color: white; border-color: var(--crimson); }
+    .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--admin-border); background: var(--admin-bg); }
+    .bulk-actions span { font-size: 0.78rem; color: var(--admin-muted); align-self: center; }
+  </style>
+</head>
+<body class="admin-body">
+<div class="admin-layout">
+
+  <!-- Sidebar -->
+  <aside class="admin-sidebar" id="admin-sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🏛️</div>
+      <div><div class="sidebar-logo-text">ShaadiHall</div><div class="sidebar-logo-sub">Admin Panel</div></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-label">Main</div>
+      <a href="admin-dashboard.html"    class="sidebar-link"><span class="link-icon">📊</span> Dashboard</a>
+      <a href="admin-halls.html"        class="sidebar-link"><span class="link-icon">🏛️</span> Marriage Halls</a>
+      <a href="admin-availability.html" class="sidebar-link active"><span class="link-icon">📅</span> Availability</a>
+      <a href="admin-vendors.html"      class="sidebar-link"><span class="link-icon">🎭</span> Vendors</a>
+      <a href="admin-bookings.html"     class="sidebar-link"><span class="link-icon">📋</span> Bookings</a>
+      <a href="admin-users.html"        class="sidebar-link"><span class="link-icon">👥</span> Users</a>
+      <div class="sidebar-section-label" style="margin-top:12px">Settings</div>
+      <a href="index.html" class="sidebar-link" target="_blank"><span class="link-icon">🌐</span> View Website</a>
+      <a href="#" class="sidebar-link" onclick="AuthModule.logout()"><span class="link-icon">🚪</span> Logout</a>
+    </nav>
+    <div class="sidebar-footer" style="font-size:0.75rem;color:rgba(255,255,255,0.3)">Admin: <span id="admin-name" style="color:var(--admin-gold)">…</span></div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <button class="hamburger-btn" onclick="toggleSidebar()">☰</button>
+      <div class="topbar-title">📅 Hall Availability Manager</div>
+      <div class="topbar-right" style="font-size:0.82rem;color:var(--admin-muted)">
+        Click any date to toggle Booked / Available
+      </div>
+    </div>
+
+    <div class="admin-content">
+
+      <!-- Info Banner -->
+      <div style="background:linear-gradient(135deg,rgba(194,24,91,0.08),rgba(233,30,140,0.05));border:1px solid rgba(194,24,91,0.2);border-radius:12px;padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:14px">
+        <span style="font-size:1.8rem">📅</span>
+        <div>
+          <div style="font-weight:700;color:var(--crimson-dk);font-family:var(--font-display);font-size:1.05rem">Booking Calendar Management</div>
+          <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px">
+            Green = Available &nbsp;•&nbsp; Red = Booked &nbsp;•&nbsp; Click any future date to toggle its status. Changes are saved instantly to Firebase.
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <div id="halls-loading" style="text-align:center;padding:60px">
+        <div class="loader" style="margin:auto;border-color:var(--admin-blush);border-top-color:var(--admin-rose)"></div>
+        <p style="margin-top:16px;color:var(--admin-muted)">Loading halls…</p>
+      </div>
+
+      <!-- Hall Cards Grid -->
+      <div class="halls-avail-grid" id="halls-avail-grid" style="display:none"></div>
+    </div>
+  </main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/main.js"></script>
+<script src="js/availability.js"></script>
+<script>
+  /* ── month state per hall ── */
+  const hallMonthOffset = {};
+
+  function toggleSidebar() {
+    document.getElementById('admin-sidebar').classList.toggle('open');
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    // Auth guard
+    firebase.auth().onAuthStateChanged(async user => {
+      if (!user) return window.location.href = 'admin-login.html';
+      try {
+        const snap = await db.collection('users').doc(user.uid).get();
+        if (!snap.exists || snap.data().role !== 'admin') {
+          return window.location.href = 'admin-login.html';
+        }
+        const name = snap.data().name || user.email;
+        document.getElementById('admin-name').textContent = name;
+      } catch(e) {}
+    });
+
+    loadAllHalls();
+  });
+
+  async function loadAllHalls() {
+    try {
+      const snap = await db.collection('halls').orderBy('name').get();
+      const halls = [];
+      snap.forEach(doc => halls.push({ id: doc.id, ...doc.data() }));
+
+      document.getElementById('halls-loading').style.display = 'none';
+      const grid = document.getElementById('halls-avail-grid');
+      grid.style.display = 'grid';
+
+      if (halls.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--admin-muted)">No halls found. Add halls first from the Halls section.</div>`;
+        return;
+      }
+
+      halls.forEach(hall => {
+        hallMonthOffset[hall.id] = 0;
+        const card = document.createElement('div');
+        card.className = 'hall-avail-card';
+        card.id = `card-${hall.id}`;
+        card.innerHTML = `
+          <div class="hall-avail-header">
+            <img class="hall-avail-img" src="${hall.coverImage || ''}" alt="${hall.name}"
+                 onerror="this.src='https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=200'">
+            <div class="hall-avail-info">
+              <div class="hall-avail-name">${hall.name}</div>
+              <div class="hall-avail-loc">📍 ${hall.locality || ''}, ${hall.city || ''}</div>
+            </div>
+            <a href="hall-details.html?id=${hall.id}" target="_blank"
+               style="font-size:0.75rem;color:var(--crimson);white-space:nowrap">View →</a>
+          </div>
+          <div class="hall-avail-body">
+            <div id="avail-edit-${hall.id}">
+              <div style="text-align:center;padding:20px">
+                <div class="loader" style="margin:auto;width:28px;height:28px;border-width:3px;border-color:var(--admin-blush);border-top-color:var(--admin-rose)"></div>
+              </div>
+            </div>
+          </div>
+          <div class="bulk-actions">
+            <span>Quick mark:</span>
+            <button class="btn-admin btn-admin-sm" onclick="markWeekend('${hall.id}', true)"
+              style="background:#f8d7da;color:#721c24;border:1px solid #f1aeb5;border-radius:6px;padding:4px 10px;font-size:0.75rem;cursor:pointer">
+              🔴 All Weekends Booked
+            </button>
+            <button class="btn-admin btn-admin-sm" onclick="markWeekend('${hall.id}', false)"
+              style="background:#d4edda;color:#155724;border:1px solid #b8dfc2;border-radius:6px;padding:4px 10px;font-size:0.75rem;cursor:pointer">
+              🟢 Free Weekends
+            </button>
+          </div>`;
+        grid.appendChild(card);
+        // Render calendar for this hall
+        renderHallCalendar(hall.id);
+      });
+    } catch(e) {
+      document.getElementById('halls-loading').innerHTML =
+        `<p style="color:red">Error: ${e.message}</p>`;
+    }
+  }
+
+  function renderHallCalendar(hallId) {
+    const offset = hallMonthOffset[hallId] || 0;
+    const containerId = `avail-edit-${hallId}`;
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = `<div style="text-align:center;padding:16px"><div class="loader" style="margin:auto;width:28px;height:28px;border-width:3px"></div></div>`;
+
+    AvailabilityCalendar.fetchBookedDates(hallId).then(booked => {
+      const today = new Date();
+      let year  = today.getFullYear();
+      let month = today.getMonth() + offset;
+      while (month > 11) { month -= 12; year++; }
+      while (month < 0)  { month += 12; year--; }
+      el.innerHTML = buildAdminCalHTML(hallId, year, month, booked, today, offset);
+    });
+  }
+
+  function buildAdminCalHTML(hallId, year, month, booked, today, offset) {
+    const monthNames = ['January','February','March','April','May','June',
+                        'July','August','September','October','November','December'];
+    const days       = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const firstDay   = new Date(year, month, 1).getDay();
+    const daysInMonth= new Date(year, month+1, 0).getDate();
+    const todayStr   = today.toISOString().split('T')[0];
+
+    let html = `
+    <div class="avail-cal editable" style="border:none;padding:0;background:transparent">
+      <div class="avail-cal-header">
+        <button class="avail-nav" onclick="changeMonth('${hallId}', -1)" ${offset===0?'disabled':''}>‹</button>
+        <span class="avail-month-label">${monthNames[month]} ${year}</span>
+        <button class="avail-nav" onclick="changeMonth('${hallId}', 1)" ${offset>=5?'disabled':''}>›</button>
+      </div>
+      <div class="avail-cal-days">
+        ${days.map(d=>`<div class="avail-day-label">${d}</div>`).join('')}
+      </div>
+      <div class="avail-cal-grid">`;
+
+    for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds   = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const past = ds < todayStr;
+      const bkd  = booked.has(ds);
+      let cls    = 'avail-date';
+      if (past)   cls += ' past';
+      else if (bkd) cls += ' booked';
+      else          cls += ' available';
+      const onclick = past ? '' : `onclick="AvailabilityCalendar.handleToggle(this,'${hallId}','${ds}')"`;
+      html += `<div class="${cls}" data-date="${ds}" ${onclick}>${d}</div>`;
+    }
+
+    html += `</div>
+      <div class="avail-legend" style="margin-top:8px">
+        <span class="legend-dot green"></span> Available &nbsp;
+        <span class="legend-dot red"></span> Booked &nbsp;
+        <span class="legend-dot grey"></span> Past
+      </div>
+    </div>`;
+    return html;
+  }
+
+  function changeMonth(hallId, delta) {
+    hallMonthOffset[hallId] = (hallMonthOffset[hallId] || 0) + delta;
+    if (hallMonthOffset[hallId] < 0) hallMonthOffset[hallId] = 0;
+    if (hallMonthOffset[hallId] > 5) hallMonthOffset[hallId] = 5;
+    renderHallCalendar(hallId);
+  }
+
+  /* ── Quick mark all Fridays & Saturdays this month ── */
+  async function markWeekend(hallId, asBooked) {
+    const offset = hallMonthOffset[hallId] || 0;
+    const today  = new Date();
+    let year  = today.getFullYear();
+    let month = today.getMonth() + offset;
+    while (month > 11) { month -= 12; year++; }
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+    const todayStr    = today.toISOString().split('T')[0];
+    const dates = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds  = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const dow = new Date(year, month, d).getDay();
+      if (ds >= todayStr && (dow === 5 || dow === 6 || dow === 0)) dates.push(ds); // Fri, Sat, Sun
+    }
+    if (dates.length === 0) return;
+    try {
+      await AvailabilityCalendar.markDates(hallId, dates, asBooked);
+      renderHallCalendar(hallId);
+      showAdminToast(asBooked ? `🔴 Weekends marked Booked` : `🟢 Weekends freed`, 'success');
+    } catch(e) { showAdminToast('Error: '+e.message, 'error'); }
+  }
+
+  function showAdminToast(msg, type) {
+    let t = document.getElementById('admin-avail-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'admin-avail-toast';
+      t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#3D0026;color:white;padding:12px 22px;border-radius:12px;font-size:0.88rem;z-index:9999;opacity:0;transition:opacity 0.3s;max-width:300px';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.borderLeft = type==='success'?'4px solid #48bb78':'4px solid #fc8181';
+    t.style.opacity = '1';
+    clearTimeout(t._t);
+    t._t = setTimeout(()=>t.style.opacity='0', 3000);
+  }
+</script>
+</body>
+</html>

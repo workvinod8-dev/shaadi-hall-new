@@ -1,0 +1,38 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Jost:wght@300;400;500;600;700&display=swap');
+
+/* ============================================================
+   SHAADI VENUE - Customer Panel Styles
+   Theme: Rose Garden
+   ============================================================ */
+
+.customer-layout { min-height: 100vh; background: #FFF8FA; font-family: 'Jost', sans-serif; color: #2D0018; }
+
+.customer-header { background: #FFFFFF; border-bottom: 1px solid #FFD6E7; padding: 0 24px; height: 64px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+
+.customer-content { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+.customer-tabs { display: flex; border-bottom: 2px solid #FFD6E7; margin-bottom: 28px; }
+.customer-tab { padding: 12px 24px; font-size: 0.92rem; font-weight: 600; color: #AD1457; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; }
+.customer-tab.active { color: #880E4F; border-bottom-color: #C2185B; }
+
+.booking-item { background: #FFFFFF; border-radius: 12px; padding: 20px 24px; border: 1px solid #FFD6E7; margin-bottom: 16px; display: flex; align-items: center; gap: 20px; }
+.booking-item-img { width: 80px; height: 60px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+.booking-info { flex: 1; }
+.booking-hall-name { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1rem; font-weight: 600; color: #2D0018; margin-bottom: 4px; }
+
+.fav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+
+@media (max-width: 640px) { .booking-item { flex-direction: column; align-items: flex-start; } .fav-grid { grid-template-columns: 1fr; } }
+
+@media (max-width: 768px) {
+  .customer-content { padding: 20px 16px; }
+  .customer-header { padding: 0 16px; }
+  .customer-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+  .customer-tab { flex-shrink: 0; padding: 10px 16px; font-size: 0.85rem; }
+  .booking-item { flex-direction: column; align-items: flex-start; }
+  .booking-item-img { width: 100%; height: 160px; }
+  .fav-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .customer-content { padding: 16px 12px; }
+}
